@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Explorar Lotes — PoolMarket</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Cabinet+Grotesk:wght@400;500;700;800;900&family=Satoshi:wght@300;400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<nav class="navbar" id="navbar">
+  <div class="nav-inner">
+    <a href="index.html" class="nav-logo">
+      <span class="logo-icon">⬡</span>
+      <span class="logo-text">Pool<strong>Market</strong></span>
+    </a>
+    <div class="nav-links" id="navLinks">
+      <a href="marketplace.html" class="active">Explorar Lotes</a>
+      <a href="como-funciona.html">Cómo Funciona</a>
+      <a href="proveedor-registro.html" class="nav-btn-outline">Ser Proveedor</a>
+      <a href="login.html" class="nav-btn-solid">Ingresar</a>
+    </div>
+    <button class="hamburger" id="hamburger"><span></span><span></span><span></span></button>
+  </div>
+</nav>
+
+<div class="page-hero-sm">
+  <div class="container">
+    <h1>Lotes disponibles</h1>
+    <p>Reservá tu parte de un lote y comprá al precio mayorista</p>
+  </div>
+</div>
+
+<section class="marketplace-section">
+  <div class="container">
+    <!-- FILTERS -->
+    <div class="marketplace-toolbar">
+      <div class="search-bar">
+        <span class="search-icon">🔍</span>
+        <input type="text" id="searchInput" placeholder="Buscar productos..." />
+      </div>
+      <div class="filter-chips" id="filterChips">
+        <button class="chip active" data-cat="all">Todos</button>
+        <button class="chip" data-cat="limpieza">Limpieza</button>
+        <button class="chip" data-cat="alimentos">Alimentos</button>
+        <button class="chip" data-cat="belleza">Belleza</button>
+        <button class="chip" data-cat="electronica">Electrónica</button>
+        <button class="chip" data-cat="hogar">Hogar</button>
+      </div>
+      <div class="sort-select">
+        <select id="sortSelect">
+          <option value="newest">Más recientes</option>
+          <option value="ending">Terminan pronto</option>
+          <option value="progress">Más completos</option>
+          <option value="price-asc">Precio ↑</option>
+          <option value="price-desc">Precio ↓</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- ACTIVE INDICATOR -->
+    <div class="results-bar">
+      <span id="resultsCount">Cargando lotes...</span>
+      <div class="live-dot">
+        <span class="pulse-dot"></span> Actualizando en tiempo real
+      </div>
+    </div>
+
+    <!-- LOTS GRID -->
+    <div class="lots-grid marketplace-grid" id="marketplaceLots">
+      <!-- JS rendered -->
+    </div>
+
+    <!-- EMPTY STATE -->
+    <div class="empty-state" id="emptyState" style="display:none">
+      <div class="empty-icon">📦</div>
+      <h3>No hay lotes disponibles</h3>
+      <p>Intentá con otra categoría o buscá un producto diferente.</p>
+    </div>
+  </div>
+</section>
+
+<!-- MODAL: LOT DETAIL / RESERVE -->
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal" id="lotModal">
+    <button class="modal-close" id="modalClose">✕</button>
+    <div class="modal-content" id="modalContent">
+      <!-- Populated by JS -->
+    </div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<footer class="footer footer-slim">
+  <div class="container">
+    <div class="footer-bottom">
+      <p>© 2025 PoolMarket — <a href="index.html">Inicio</a></p>
+    </div>
+  </div>
+</footer>
+
+<script src="data.js"></script>
+<script src="app.js"></script>
+<script src="marketplace.js"></script>
+</body>
+</html>

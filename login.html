@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ingresar — PoolMarket</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Cabinet+Grotesk:wght@400;500;700;800;900&family=Satoshi:wght@300;400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body class="auth-page">
+
+<div class="auth-split">
+  <div class="auth-left">
+    <a href="index.html" class="nav-logo auth-logo">
+      <span class="logo-icon">⬡</span>
+      <span class="logo-text">Pool<strong>Market</strong></span>
+    </a>
+    <div class="auth-left-content">
+      <h2>Comprá en grupo,<br>pagá precio mayorista.</h2>
+      <p>Reservá tu parte de un lote y accedé a precios que solo los mayoristas consiguen.</p>
+      <div class="auth-features">
+        <div class="auth-feat"><span>✓</span> Sin costo hasta completar el lote</div>
+        <div class="auth-feat"><span>✓</span> Transparencia total en tiempo real</div>
+        <div class="auth-feat"><span>✓</span> Cancelación automática si no se completa</div>
+      </div>
+    </div>
+    <div class="auth-left-blob"></div>
+  </div>
+
+  <div class="auth-right">
+    <div class="auth-form-wrap">
+      <div class="auth-tabs">
+        <button class="auth-tab active" id="tabLogin">Ingresar</button>
+        <button class="auth-tab" id="tabRegister">Registrarse</button>
+      </div>
+
+      <!-- LOGIN FORM -->
+      <div id="loginForm">
+        <h3>Bienvenido de nuevo</h3>
+        <p class="auth-subtitle">Ingresá a tu cuenta para ver tus reservas.</p>
+        <div class="form-group">
+          <label>Email</label>
+          <input type="email" placeholder="tu@email.com" class="form-input" id="loginEmail">
+        </div>
+        <div class="form-group">
+          <label>Contraseña</label>
+          <input type="password" placeholder="••••••••" class="form-input" id="loginPass">
+          <a href="#" class="form-link">¿Olvidaste tu contraseña?</a>
+        </div>
+        <button class="btn-primary full-width" onclick="handleLogin()">Ingresar</button>
+        <div class="auth-divider"><span>o ingresá con</span></div>
+        <div class="social-btns">
+          <button class="social-btn">🌐 Google</button>
+          <button class="social-btn">📘 Facebook</button>
+        </div>
+        <p class="auth-note">¿Sos proveedor? <a href="login-proveedor.html">Accedé aquí</a></p>
+      </div>
+
+      <!-- REGISTER FORM -->
+      <div id="registerForm" style="display:none">
+        <h3>Creá tu cuenta</h3>
+        <p class="auth-subtitle">Es gratis y solo toma un minuto.</p>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Nombre</label>
+            <input type="text" placeholder="Juan" class="form-input">
+          </div>
+          <div class="form-group">
+            <label>Apellido</label>
+            <input type="text" placeholder="García" class="form-input">
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Email</label>
+          <input type="email" placeholder="tu@email.com" class="form-input">
+        </div>
+        <div class="form-group">
+          <label>Teléfono</label>
+          <input type="tel" placeholder="+54 11 1234-5678" class="form-input">
+        </div>
+        <div class="form-group">
+          <label>Contraseña</label>
+          <input type="password" placeholder="Mínimo 8 caracteres" class="form-input">
+        </div>
+        <div class="form-group">
+          <label>Repetir contraseña</label>
+          <input type="password" placeholder="Repetí tu contraseña" class="form-input">
+        </div>
+        <div class="form-check">
+          <input type="checkbox" id="terms">
+          <label for="terms">Acepto los <a href="#">Términos y Condiciones</a></label>
+        </div>
+        <button class="btn-primary full-width" onclick="handleRegister()">Crear mi cuenta</button>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script src="data.js"></script>
+<script src="app.js"></script>
+<script>
+  document.getElementById('tabLogin').addEventListener('click', () => {
+    document.getElementById('loginForm').style.display = 'block';
+    document.getElementById('registerForm').style.display = 'none';
+    document.getElementById('tabLogin').classList.add('active');
+    document.getElementById('tabRegister').classList.remove('active');
+  });
+  document.getElementById('tabRegister').addEventListener('click', () => {
+    document.getElementById('loginForm').style.display = 'none';
+    document.getElementById('registerForm').style.display = 'block';
+    document.getElementById('tabLogin').classList.remove('active');
+    document.getElementById('tabRegister').classList.add('active');
+  });
+  function handleLogin() {
+    const email = document.getElementById('loginEmail').value;
+    if (email === 'admin@poolmarket.com') {
+      window.location.href = 'admin-panel.html';
+    } else if (email) {
+      window.location.href = 'mi-cuenta.html';
+    } else {
+      showToast('Por favor ingresá tu email', 'error');
+    }
+  }
+  function handleRegister() {
+    showToast('¡Cuenta creada! Revisá tu email.', 'success');
+    setTimeout(() => window.location.href = 'mi-cuenta.html', 1500);
+  }
+</script>
+</body>
+</html>
