@@ -1,282 +1,32 @@
-// ============================================
-// POOLMARKET — Admin Panel JS
-// ============================================
-
-document.addEventListener('DOMContentLoaded', () => {
-  initAdminNav();
-  renderAdminActiveLots();
-  renderLotsTable();
-  renderReservasTable();
-  initPriceCalculator();
-  setLastUpdate();
-});
-
-// ---- SIDEBAR NAVIGATION ----
-function initAdminNav() {
-  const sidebarToggle = document.getElementById('sidebarToggle');
-  const sidebar = document.getElementById('adminSidebar');
-
-  if (sidebarToggle && sidebar) {
-    sidebarToggle.addEventListener('click', () => {
-      sidebar.classList.toggle('open');
-    });
-  }
-
-  document.querySelectorAll('.sidebar-link').forEach(link => {
-    link.addEventListener('click', (e) => {
-      e.preventDefault();
-      const section = link.dataset.section;
-      switchSection(section);
-      if (sidebar) sidebar.classList.remove('open');
-    });
-  });
-}
-
-function switchSection(name) {
-  // Update sidebar links
-  document.querySelectorAll('.sidebar-link').forEach(l => {
-    l.classList.toggle('active', l.dataset.section === name);
-  });
-
-  // Update sections
-  document.querySelectorAll('.admin-section').forEach(s => {
-    s.style.display = s.id === 'section-' + name ? 'block' : 'none';
-    if (s.id === 'section-' + name) s.classList.add('active');
-  });
-
-  // Update topbar title
-  const titles = {
-    dashboard: 'Dashboard',
-    lotes: 'Mis Lotes',
-    'nuevo-lote': 'Nuevo Lote',
-    reservas: 'Reservas',
-    ventas: 'Ventas',
-    perfil: 'Mi Perfil',
-    configuracion: 'Configuración'
-  };
-  const topbarTitle = document.getElementById('topbarTitle');
-  if (topbarTitle) topbarTitle.textContent = titles[name] || name;
-}
-
-// ---- ACTIVE LOTS LIST ----
-function renderAdminActiveLots() {
-  const container = document.getElementById('adminActiveLots');
-  if (!container) return;
-
-  const active = LOTS_DATA.slice(0, 4);
-  container.innerHTML = '';
-
-  active.forEach(lot => {
-    const pct = calcProgress(lot);
-    const item = document.createElement('div');
-    item.className = 'admin-lot-item';
-    item.innerHTML = `
-      <div class="admin-lot-emoji">${lot.emoji}</div>
-      <div class="admin-lot-info">
-        <h4>${lot.name}</h4>
-        <div class="admin-lot-bar">
-          <div class="admin-lot-fill" style="width:${pct}%"></div>
-        </div>
-      </div>
-      <div class="admin-lot-pct">${pct}%</div>
-    `;
-    item.style.cursor = 'pointer';
-    item.addEventListener('click', () => switchSection('lotes'));
-    container.appendChild(item);
-  });
-}
-
-// ---- LOTS TABLE ----
-function renderLotsTable() {
-  const container = document.getElementById('lotsAdminTable');
-  if (!container) return;
-
-  const table = document.createElement('table');
-  table.className = 'admin-table';
-  table.innerHTML = `
-    <thead>
-      <tr>
-        <th>Producto</th>
-        <th>Categoría</th>
-        <th>Progreso</th>
-        <th>Precio unit.</th>
-        <th>Total lote</th>
-        <th>Vence en</th>
-        <th>Estado</th>
-        <th>Acciones</th>
-      </tr>
-    </thead>
-    <tbody id="lotsTableBody"></tbody>
-  `;
-  container.appendChild(table);
-
-  const tbody = document.getElementById('lotsTableBody');
-  LOTS_DATA.forEach(lot => {
-    const pct = calcProgress(lot);
-    const available = lot.totalUnits - lot.reservedUnits;
-    const statusBadge = pct >= 100
-      ? '<span class="badge badge-green">Completado</span>'
-      : lot.hoursLeft < 8
-        ? '<span class="badge badge-orange">Urgente</span>'
-        : '<span class="badge badge-blue">Activo</span>';
-
-    const row = document.createElement('tr');
-    row.innerHTML = `
-      <td>
-        <div style="display:flex;align-items:center;gap:8px">
-          <span>${lot.emoji}</span>
-          <span class="table-lot-name">${lot.name}</span>
-        </div>
-      </td>
-      <td>${lot.categoryLabel}</td>
-      <td>
-        <div class="table-progress">
-          <div class="table-progress-bar">
-            <div class="table-progress-fill" style="width:${pct}%"></div>
-          </div>
-          <span style="font-size:0.78rem;font-weight:700;color:var(--c-primary-light)">${pct}%</span>
-        </div>
-      </td>
-      <td>${formatPrice(lot.unitPrice)}</td>
-      <td>${formatPrice(lot.totalPrice)}</td>
-      <td>${formatTime(lot)}</td>
-      <td>${statusBadge}</td>
-      <td>
-        <div class="table-actions">
-          <button class="table-btn" onclick="showToast('Ver lote: ${lot.name}', '')">Ver</button>
-          <button class="table-btn" onclick="extendLot(${lot.id})">Extender</button>
-          <button class="table-btn danger" onclick="cancelLot(${lot.id})">Cancelar</button>
-        </div>
-      </td>
-    `;
-    tbody.appendChild(row);
-  });
-
-  // Tab filtering
-  document.querySelectorAll('.admin-tab[data-filter]').forEach(tab => {
-    tab.addEventListener('click', () => {
-      document.querySelectorAll('.admin-tab[data-filter]').forEach(t => t.classList.remove('active'));
-      tab.classList.add('active');
-      showToast('Filtro: ' + tab.dataset.filter, '');
-    });
-  });
-}
-
-// ---- RESERVAS TABLE ----
-function renderReservasTable() {
-  const tbody = document.getElementById('reservasTable');
-  if (!tbody) return;
-
-  const names = ['María González', 'Carlos Rodríguez', 'Ana López', 'Diego Martínez', 'Lucía Fernández', 'Pablo Sánchez'];
-  const reservations = [];
-
-  LOTS_DATA.forEach(lot => {
-    const count = Math.floor(lot.reservedUnits / 8) + 1;
-    for (let i = 0; i < count; i++) {
-      const qty = Math.floor(Math.random() * 15) + 3;
-      reservations.push({
-        buyer: names[Math.floor(Math.random() * names.length)],
-        lot: lot,
-        qty: qty,
-        subtotal: qty * lot.unitPrice,
-        date: '0' + (Math.floor(Math.random() * 3) + 1) + '/04/2025'
-      });
-    }
-  });
-
-  reservations.slice(0, 12).forEach(r => {
-    const row = document.createElement('tr');
-    row.innerHTML = `
-      <td>${r.buyer}</td>
-      <td><span>${r.lot.emoji}</span> ${r.lot.name.substring(0, 25)}...</td>
-      <td>${r.qty} u.</td>
-      <td>${formatPrice(r.subtotal)}</td>
-      <td>${r.date}</td>
-      <td><span class="badge badge-blue">Activa</span></td>
-    `;
-    tbody.appendChild(row);
-  });
-}
-
-// ---- PRICE CALCULATOR ----
-function initPriceCalculator() {}
-
-let priceMode = 'unit';
-
-function setPriceMode(mode) {
-  priceMode = mode;
-  document.getElementById('toggleUnit').classList.toggle('active', mode === 'unit');
-  document.getElementById('toggleTotal').classList.toggle('active', mode === 'total');
-  document.getElementById('precioUnitarioGroup').style.display = mode === 'unit' ? 'block' : 'none';
-  document.getElementById('precioTotalGroup').style.display = mode === 'total' ? 'block' : 'none';
-}
-
-function recalcPrice() {
-  const qty = parseFloat(document.getElementById('lotCantidad').value) || 0;
-  const unitPrice = parseFloat(document.getElementById('lotPrecioUnit').value) || 0;
-  if (qty > 0 && unitPrice > 0) {
-    const total = qty * unitPrice;
-    document.getElementById('summaryUnit').textContent = formatPrice(unitPrice);
-    document.getElementById('summaryTotal').textContent = formatPrice(total);
-    document.getElementById('summaryGanancia').textContent = formatPrice(total * 0.9);
-    document.getElementById('lotPrecioTotal').value = total;
-  }
-}
-
-function recalcFromTotal() {
-  const qty = parseFloat(document.getElementById('lotCantidad').value) || 0;
-  const total = parseFloat(document.getElementById('lotPrecioTotal').value) || 0;
-  if (qty > 0 && total > 0) {
-    const unitPrice = Math.round(total / qty);
-    document.getElementById('summaryUnit').textContent = formatPrice(unitPrice);
-    document.getElementById('summaryTotal').textContent = formatPrice(total);
-    document.getElementById('summaryGanancia').textContent = formatPrice(total * 0.9);
-    document.getElementById('lotPrecioUnit').value = unitPrice;
-  }
-}
-
-function selectTime(btn) {
-  document.querySelectorAll('.time-preset').forEach(b => b.classList.remove('active'));
-  btn.classList.add('active');
-  document.getElementById('customTime').value = btn.dataset.hours;
-}
-
-function updateMinPercent(val) {
-  const label = document.getElementById('minPercentLabel');
-  if (label) label.textContent = val + '% ' + (val == 100 ? '(lote completo)' : '(mínimo para activar)');
-}
-
-// ---- ACTIONS ----
-function extendLot(id) {
-  const lot = LOTS_DATA.find(l => l.id === id);
-  if (lot) {
-    lot.timeLeft.h += 24;
-    lot.hoursLeft += 24;
-    showToast(`⏰ Lote extendido 24hs más`, 'success');
-  }
-}
-
-function cancelLot(id) {
-  if (confirm('¿Cancelar este lote? Se liberarán todas las reservas.')) {
-    showToast('Lote cancelado. Reservas liberadas.', '');
-  }
-}
-
-function saveDraft() {
-  showToast('Borrador guardado ✓', 'success');
-}
-
-function publishLot() {
-  const nombre = document.getElementById('lotNombre').value;
-  const categoria = document.getElementById('lotCategoria').value;
-  const cantidad = document.getElementById('lotCantidad').value;
-  const precio = document.getElementById('lotPrecioUnit').value;
-
-  if (!nombre || !categoria || !cantidad || !precio) {
-    showToast('Completá todos los campos obligatorios', 'error');
-    return;
-  }
-
-  showToast('🚀 ¡Lote publicado! Ya está disponible para compradores.', 'success');
-  setTimeout(() => switchSection('lotes'), 1500);
-}
+(function(){
+ const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)]; let user=null,allLots=[],allReservations=[],allUsers=[],allAudit=[],allProviders=[],pendingDelete=null;
+ function guard(){user=PoolDB.currentUser();if(!user){location.href='login.html?next=admin-panel.html';return false}if(user.role==='buyer'){location.href='mi-cuenta.html';return false}return true}
+ function e(v){return PM.escapeHtml(v)}; function roleText(r){return({admin:'Administrador',provider:'Proveedor',buyer:'Comprador'})[r]||r}; function statusBadge(s){const cls=s==='active'?'success':s==='inactive'?'warning':s==='deleted'?'danger':'info';return`<span class="badge ${cls}">${e(s)}</span>`}
+ function applyRole(){const isAdmin=user.role==='admin';$$('[data-admin-only]').forEach(el=>el.hidden=!isAdmin);$('#rolePill').textContent=roleText(user.role);$('#sideName').textContent=`${user.first_name||''} ${user.last_name||''}`.trim()||user.email;$('#sideMeta').textContent=isAdmin?'Administración de plataforma':user.provider?.business_name||'Cuenta de proveedor';$('#sideAvatar').textContent=PM.initials($('#sideName').textContent);$('#adminMode').textContent=PoolDB.modeLabel();$('#configMode').textContent=PoolDB.modeLabel();$('#selfFirst').value=user.first_name||'';$('#selfLast').value=user.last_name||'';$('#selfEmail').value=user.email||'';$('#selfPhone').value=user.phone||'';$('#selfRole').value=roleText(user.role)}
+ function nav(){const side=$('#adminSidebar');$('#sidebarToggle').addEventListener('click',()=>side.classList.toggle('open'));$$('[data-section], [data-goto]').forEach(el=>el.addEventListener('click',ev=>{ev.preventDefault();showSection(el.dataset.section||el.dataset.goto);side.classList.remove('open')}));}
+ function showSection(name){if(name==='historial'&&user.role!=='admin')name='dashboard';$$('.sidebar-link').forEach(x=>x.classList.toggle('active',x.dataset.section===name));$$('.admin-section').forEach(x=>x.classList.toggle('active',x.id===`section-${name}`));$('#topbarTitle').textContent=({'dashboard':'Dashboard','lotes':'Lotes','nuevo-lote':'Nuevo lote','reservas':'Reservas','usuarios':'Usuarios','historial':'Historial','perfil':'Perfil','configuracion':'Configuración'})[name]||name;if(name==='nuevo-lote'&&!$('#lotId').value)prepareNewLotDefaults();if(name==='usuarios')renderUsers();if(name==='historial')renderAudit();}
+ async function loadAll(){const providerId=user.role==='provider'?user.provider_id:null;const jobs=[PoolDB.listLots(providerId?{provider_id:providerId}:{}),PoolDB.listReservations(providerId?{provider_id:providerId}:{})];if(user.role==='admin')jobs.push(PoolDB.listUsers(),PoolDB.listAudit(),PoolDB.listProviders());const r=await Promise.all(jobs);allLots=r[0];allReservations=user.role==='provider'?r[1].filter(x=>x.lot?.provider_id===user.provider_id):r[1];if(user.role==='admin'){allUsers=r[2];allAudit=r[3];allProviders=r[4]} await renderDashboard();renderLots();renderReservations();if(user.role==='admin'){renderUsers();renderAudit();await populateProviders()}}
+ async function renderDashboard(){const d=await PoolDB.dashboard(user.role==='provider'?user.provider_id:null);$('#kpiActiveLots').textContent=d.activeLots;$('#kpiCompletedLots').textContent=d.completedLots;$('#kpiReservations').textContent=d.activeReservations;if(user.role==='admin'){$('#kpiFourthLabel').textContent='Usuarios activos';$('#kpiFourth').textContent=d.users;$('#kpiFourthFoot').textContent='Cuentas habilitadas'}else{$('#kpiFourthLabel').textContent='Facturación demo';$('#kpiFourth').textContent=PM.fmt(d.revenue);$('#kpiFourthFoot').textContent='Neto histórico registrado'}$('#dashboardUpdated').textContent=`Actualizado ${new Date().toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'})}`;const lots=[...allLots].filter(l=>l.status==='active').sort((a,b)=>PM.progress(b)-PM.progress(a)).slice(0,5);$('#dashboardLots').innerHTML=lots.map(l=>`<div class="activity-item"><span class="activity-marker update"></span><div><p><strong>${e(l.name)}</strong></p><div class="progress" style="margin-top:7px"><span style="width:${PM.progress(l)}%"></span></div><div class="progress-meta"><span>${PM.progress(l)}% reservado</span><span>${Math.max(0,l.total_units-l.reserved_units)} disponibles</span></div></div><time>${PM.timeLeft(l)}</time></div>`).join('')||'<div class="empty">No hay lotes activos.</div>';let activity=user.role==='admin'?allAudit.slice(0,6):allReservations.slice(0,6).map(r=>({action:'create',summary:`Reserva de ${r.units} unidades en “${r.lot?.name||'lote'}”`,created_at:r.created_at}));$('#dashboardActivity').innerHTML=activity.map(a=>`<div class="activity-item"><span class="activity-marker ${e(a.action)}"></span><p>${e(a.summary)}</p><time>${new Intl.DateTimeFormat('es-AR',{dateStyle:'short',timeStyle:'short'}).format(new Date(a.created_at))}</time></div>`).join('')||'<div class="empty">Sin actividad reciente.</div>'}
+ function renderLots(){const q=$('#lotSearch').value.trim().toLowerCase(),st=$('#lotStatusFilter').value;let rows=allLots.filter(l=>(st==='all'||l.status===st)&&(!q||[l.name,l.category,PM.providerName(l)].join(' ').toLowerCase().includes(q)));$('#lotsTable').innerHTML=rows.map(l=>`<tr><td><div class="table-primary">${e(l.name)}</div><div class="table-secondary">${e(l.category||'')}</div></td><td>${e(PM.providerName(l))}</td><td class="lot-progress-cell"><div class="progress"><span style="width:${PM.progress(l)}%"></span></div><div class="progress-meta"><span>${PM.progress(l)}%</span><span>${l.reserved_units}/${l.total_units}</span></div></td><td>${PM.fmt(l.unit_price)}</td><td>${PM.fmtDate(l.ends_at)}</td><td>${statusBadge(l.status)}</td><td><div class="actions"><button class="table-action" data-edit-lot="${l.id}">Editar</button>${l.status!=='archived'?`<button class="table-action danger" data-archive-lot="${l.id}">Archivar</button>`:''}</div></td></tr>`).join('')||'<tr><td class="empty-row" colspan="7">No hay resultados.</td></tr>';$$('[data-edit-lot]').forEach(b=>b.addEventListener('click',()=>editLot(b.dataset.editLot)));$$('[data-archive-lot]').forEach(b=>b.addEventListener('click',()=>archiveLot(b.dataset.archiveLot)))}
+ function toLocalInput(v){if(!v)return'';const d=new Date(v),off=d.getTimezoneOffset();return new Date(d.getTime()-off*60000).toISOString().slice(0,16)}
+ async function editLot(id){const l=allLots.find(x=>x.id===id);if(!l)return;$('#lotId').value=l.id;$('#lotName').value=l.name;$('#lotCategory').value=l.category||'';$('#lotBrand').value=l.brand||'';$('#lotDescription').value=l.description||'';$('#lotTotalUnits').value=l.total_units;$('#lotUnitPrice').value=l.unit_price;$('#lotMinPercent').value=l.min_activation_percent||100;$('#lotEndsAt').value=toLocalInput(l.ends_at);$('#lotPickup').value=l.pickup_address||'';if(user.role==='admin')$('#lotProvider').value=l.provider_id;$('#lotImagePreview').hidden=!l.image_url;if(l.image_url)$('#lotImagePreview').src=l.image_url;$('#lotFormTitle').textContent='Editar lote';showSection('nuevo-lote')}
+ async function archiveLot(id){const l=allLots.find(x=>x.id===id);if(!l)return;if(!confirm(`¿Archivar “${l.name}”? Dejará de aparecer como lote activo.`))return;try{await PoolDB.archiveLot(id,user);PM.showToast('Lote archivado.','success');await refresh()}catch(err){PM.showToast(err.message,'error')}}
+ function prepareNewLotDefaults(){if($('#lotEndsAt').value)return;const d=new Date(Date.now()+72*3600000),off=d.getTimezoneOffset();$('#lotEndsAt').value=new Date(d.getTime()-off*60000).toISOString().slice(0,16)}
+ function clearLotForm(){lotForm.reset();$('#lotId').value='';$('#lotMinPercent').value=100;$('#lotImagePreview').hidden=true;$('#lotImagePreview').removeAttribute('src');$('#lotFormTitle').textContent='Nuevo lote';prepareNewLotDefaults();if(user.role==='provider'){} }
+ async function saveLot(ev){ev.preventDefault();const btn=$('#saveLotBtn');try{btn.disabled=true;const existing=allLots.find(x=>x.id===$('#lotId').value);let image=existing?.image_url||'';if($('#lotImage').files[0])image=await PoolDB.uploadProductImage($('#lotImage').files[0],user.id);const providerId=user.role==='provider'?user.provider_id:$('#lotProvider').value;if(!providerId)throw new Error('Seleccioná un proveedor.');const payload={id:$('#lotId').value||undefined,provider_id:providerId,name:$('#lotName').value.trim(),category:$('#lotCategory').value.trim(),brand:$('#lotBrand').value.trim(),description:$('#lotDescription').value.trim(),total_units:Number($('#lotTotalUnits').value),unit_price:Number($('#lotUnitPrice').value),min_activation_percent:Number($('#lotMinPercent').value),ends_at:new Date($('#lotEndsAt').value).toISOString(),pickup_address:$('#lotPickup').value.trim(),image_url:image};await PoolDB.saveLot(payload,user);PM.showToast(payload.id?'Lote actualizado.':'Lote publicado.','success');clearLotForm();await refresh();showSection('lotes')}catch(err){PM.showToast(err.message,'error')}finally{btn.disabled=false}}
+ function renderReservations(){const q=$('#reservationSearch').value.trim().toLowerCase();let rows=allReservations.filter(r=>!q||[r.buyer?.first_name,r.buyer?.last_name,r.buyer?.email,r.lot?.name].join(' ').toLowerCase().includes(q));$('#reservationsTable').innerHTML=rows.map(r=>`<tr><td><div class="table-primary">${e(`${r.buyer?.first_name||''} ${r.buyer?.last_name||''}`.trim()||r.buyer?.email||'Usuario')}</div><div class="table-secondary">${e(r.buyer?.email||'')}</div></td><td>${e(r.lot?.name||'—')}</td><td>${r.units}</td><td>${PM.fmt(r.total_amount)}</td><td>${PM.fmtDate(r.created_at)}</td><td>${statusBadge(r.status)}</td></tr>`).join('')||'<tr><td class="empty-row" colspan="6">No hay reservas.</td></tr>'}
+ async function populateProviders(){const sel=$('#lotProvider');if(sel)sel.innerHTML='<option value="">Seleccionar…</option>'+allProviders.map(p=>`<option value="${e(p.id)}">${e(p.business_name)}${p.status!=='approved'?` — ${e(p.status)}`:''}</option>`).join('');const us=$('#userProvider');if(us)us.innerHTML='<option value="">Seleccionar empresa…</option>'+allProviders.map(p=>`<option value="${e(p.id)}">${e(p.business_name)}</option>`).join('')}
+  function renderUsers(){if(user.role!=='admin')return;const q=$('#userSearch').value.trim().toLowerCase(),role=$('#userRoleFilter').value,st=$('#userStatusFilter').value;const rows=allUsers.filter(u=>(role==='all'||u.role===role)&&(st==='all'||u.status===st)&&(!q||[u.first_name,u.last_name,u.email,u.provider?.business_name].join(' ').toLowerCase().includes(q)));$('#usersTable').innerHTML=rows.map(u=>`<tr><td><div class="table-primary">${e(`${u.first_name||''} ${u.last_name||''}`.trim()||'Sin nombre')}</div><div class="table-secondary">${e(u.email)}</div></td><td>${e(roleText(u.role))}</td><td>${e(u.provider?.business_name||'—')}</td><td>${statusBadge(u.status)}</td><td>${PM.fmtDate(u.updated_at||u.created_at)}</td><td><div class="actions"><button class="table-action" data-edit-user="${u.id}">Editar</button>${u.provider&&u.provider.status!=='approved'?`<button class="table-action" data-approve-provider="${u.provider.id}">Aprobar proveedor</button>`:''}${u.id!==user.id&&u.status!=='deleted'?`<button class="table-action" data-status-user="${u.id}" data-next="${u.status==='active'?'inactive':'active'}">${u.status==='active'?'Desactivar':'Reactivar'}</button><button class="table-action danger" data-delete-user="${u.id}">Eliminar</button>`:''}</div></td></tr>`).join('')||'<tr><td class="empty-row" colspan="6">No hay usuarios.</td></tr>';$$('[data-edit-user]').forEach(b=>b.addEventListener('click',()=>openUserDialog(allUsers.find(u=>u.id===b.dataset.editUser))));$$('[data-status-user]').forEach(b=>b.addEventListener('click',async()=>{try{await PoolDB.setUserStatus(b.dataset.statusUser,b.dataset.next,user);PM.showToast('Estado actualizado.','success');await refresh()}catch(err){PM.showToast(err.message,'error')}}));$$('[data-delete-user]').forEach(b=>b.addEventListener('click',()=>openDelete(b.dataset.deleteUser)));$$('[data-approve-provider]').forEach(b=>b.addEventListener('click',async()=>{try{await PoolDB.setProviderStatus(b.dataset.approveProvider,'approved',user);PM.showToast('Proveedor aprobado.','success');await refresh()}catch(err){PM.showToast(err.message,'error')}}))}
+ function toggleUserProviderField(){const isProvider=$('#userRole').value==='provider';$('#userProviderField').hidden=!isProvider;$('#userProvider').required=isProvider}
+ function openUserDialog(u=null){$('#userDialogTitle').textContent=u?'Editar usuario':'Nuevo usuario';$('#userId').value=u?.id||'';$('#userFirst').value=u?.first_name||'';$('#userLast').value=u?.last_name||'';$('#userEmail').value=u?.email||'';$('#userPhone').value=u?.phone||'';$('#userRole').value=u?.role||'buyer';$('#userProvider').value=u?.provider_id||'';toggleUserProviderField();$('#userEmail').disabled=false;$('#userPasswordField').hidden=false;$('#userPassword').value='';$('#userPassword').required=!u;$('#userPasswordLabel').textContent=u?'Nueva contraseña (opcional)':'Contraseña inicial *';$('#userPasswordNote').textContent=u?'Dejala vacía para conservar la contraseña actual. En demo todos los usuarios usan Demo1234!.':'Obligatoria al crear una cuenta real. En demo todos los usuarios utilizan Demo1234!.';$('#userDialog').classList.add('open')}
+ function closeUserDialog(){$('#userDialog').classList.remove('open');$('#userForm').reset()}
+ async function saveUser(ev){ev.preventDefault();const btn=$('#saveUserBtn');try{btn.disabled=true;const payload={id:$('#userId').value||undefined,first_name:$('#userFirst').value.trim(),last_name:$('#userLast').value.trim(),email:$('#userEmail').value.trim(),phone:$('#userPhone').value.trim(),role:$('#userRole').value,provider_id:$('#userRole').value==='provider'?$('#userProvider').value:null};if(payload.role==='provider'&&!payload.provider_id)throw new Error('Seleccioná la empresa del usuario proveedor.');const password=$('#userPassword').value;if(!payload.id)payload.password=password;else if(password)payload.password=password;await PoolDB.saveUser(payload,user);PM.showToast(payload.id?'Usuario actualizado.':'Usuario creado.','success');closeUserDialog();await refresh()}catch(err){PM.showToast(err.message,'error')}finally{btn.disabled=false}}
+ function openDelete(id){pendingDelete=id;$('#deleteConfirmInput').value='';$('#deleteConfirmBtn').disabled=true;$('#deleteDialog').classList.add('open');$('#deleteConfirmInput').focus()}
+ function closeDelete(){pendingDelete=null;$('#deleteDialog').classList.remove('open')}
+ async function confirmDelete(){if(!pendingDelete||$('#deleteConfirmInput').value!=='ELIMINAR')return;try{$('#deleteConfirmBtn').disabled=true;await PoolDB.deleteUser(pendingDelete,user);PM.showToast('Usuario eliminado y anonimizado.','success');closeDelete();await refresh()}catch(err){PM.showToast(err.message,'error');$('#deleteConfirmBtn').disabled=false}}
+ function renderAudit(){if(user.role!=='admin')return;const q=$('#auditSearch').value.trim().toLowerCase(),en=$('#auditEntityFilter').value;const rows=allAudit.filter(a=>(en==='all'||a.entity===en)&&(!q||[a.action,a.summary,a.entity,a.actor?.first_name,a.actor?.last_name,a.actor?.email].join(' ').toLowerCase().includes(q)));$('#auditTable').innerHTML=rows.map(a=>`<tr><td>${PM.fmtDate(a.created_at)}</td><td><div class="table-primary">${e(`${a.actor?.first_name||''} ${a.actor?.last_name||''}`.trim()||'Sistema')}</div><div class="table-secondary">${e(a.actor?.email||'')}</div></td><td>${e(a.entity)}</td><td><span class="badge">${e(a.action)}</span></td><td>${e(a.summary)}</td></tr>`).join('')||'<tr><td class="empty-row" colspan="5">No hay movimientos.</td></tr>'}
+ async function saveSelf(ev){ev.preventDefault();try{const updated=await PoolDB.saveUser({id:user.id,first_name:$('#selfFirst').value.trim(),last_name:$('#selfLast').value.trim(),phone:$('#selfPhone').value.trim()},user);if(PoolDB.isDemo()){const s=PoolDB.session();s.user={...s.user,...updated};localStorage.setItem('poolmarket_demo_session',JSON.stringify(s));user=s.user}PM.showToast('Perfil actualizado.','success');applyRole();await refresh()}catch(err){PM.showToast(err.message,'error')}}
+ async function refresh(){const providerId=user.role==='provider'?user.provider_id:null;allLots=await PoolDB.listLots(providerId?{provider_id:providerId}:{});allReservations=await PoolDB.listReservations(providerId?{provider_id:providerId}:{});if(user.role==='provider')allReservations=allReservations.filter(x=>x.lot?.provider_id===user.provider_id);if(user.role==='admin'){allUsers=await PoolDB.listUsers();allAudit=await PoolDB.listAudit();allProviders=await PoolDB.listProviders();await populateProviders()}await renderDashboard();renderLots();renderReservations();if(user.role==='admin'){renderUsers();renderAudit()}}
+ function bind(){nav();$('#lotSearch').addEventListener('input',renderLots);$('#lotStatusFilter').addEventListener('change',renderLots);$('#reservationSearch').addEventListener('input',renderReservations);$('#lotForm').addEventListener('submit',saveLot);$('#clearLotForm').addEventListener('click',clearLotForm);$('#lotImage').addEventListener('change',()=>{const f=$('#lotImage').files[0];if(!f)return;const url=URL.createObjectURL(f);$('#lotImagePreview').src=url;$('#lotImagePreview').hidden=false});if(user.role==='admin'){$('#newUserBtn').addEventListener('click',()=>openUserDialog());$('#userForm').addEventListener('submit',saveUser);$('#userDialogClose').addEventListener('click',closeUserDialog);$('#userDialogCancel').addEventListener('click',closeUserDialog);$('#userSearch').addEventListener('input',renderUsers);$('#userRoleFilter').addEventListener('change',renderUsers);$('#userStatusFilter').addEventListener('change',renderUsers);$('#userRole').addEventListener('change',toggleUserProviderField);$('#auditSearch').addEventListener('input',renderAudit);$('#auditEntityFilter').addEventListener('change',renderAudit);$('#deleteConfirmInput').addEventListener('input',()=>$('#deleteConfirmBtn').disabled=$('#deleteConfirmInput').value!=='ELIMINAR');$('#deleteConfirmBtn').addEventListener('click',confirmDelete);$('#deleteCancel').addEventListener('click',closeDelete);$('#deleteDialogClose').addEventListener('click',closeDelete)}$('#selfProfileForm').addEventListener('submit',saveSelf)}
+ document.addEventListener('DOMContentLoaded',async()=>{if(!guard())return;applyRole();bind();clearLotForm();try{await loadAll()}catch(err){PM.showToast(err.message,'error')}});
+})();

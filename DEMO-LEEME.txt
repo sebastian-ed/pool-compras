@@ -1,0 +1,15 @@
+POOLMARKET — DEMO
+=================
+
+1. Abrí index.html.
+2. La aplicación arranca en modo DEMO y guarda los cambios en localStorage del navegador.
+3. Credenciales:
+   Administrador: admin@poolmarket.demo / Demo1234!
+   Proveedor:     proveedor@poolmarket.demo / Demo1234!
+   Comprador:     comprador@poolmarket.demo / Demo1234!
+4. Desde el panel administrativo podés probar usuarios, lotes, reservas e historial.
+5. El botón "Restablecer datos demo" recupera los datos iniciales.
+
+PARA SUPABASE
+-------------
+Seguí README.md. El esquema está en supabase/schema.sql y la función segura de administración de usuarios en supabase/functions/admin-users/index.ts.

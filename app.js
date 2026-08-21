@@ -1,274 +1,31 @@
-// ============================================
-// POOLMARKET — Core App JS
-// ============================================
+(function(){
+  const $=(s,root=document)=>root.querySelector(s); const $$=(s,root=document)=>[...root.querySelectorAll(s)];
+  const fmt=n=>new Intl.NumberFormat(window.POOLMARKET_CONFIG?.locale||'es-AR',{style:'currency',currency:window.POOLMARKET_CONFIG?.currency||'ARS',maximumFractionDigits:0}).format(Number(n)||0);
+  const fmtDate=v=>v?new Intl.DateTimeFormat('es-AR',{dateStyle:'medium',timeStyle:'short'}).format(new Date(v)):'—';
+  const initials=s=>String(s||'PM').split(/\s+/).filter(Boolean).slice(0,2).map(x=>x[0]).join('').toUpperCase();
+  const progress=l=>Math.max(0,Math.min(100,Math.round((Number(l.reserved_units||0)/Math.max(1,Number(l.total_units||1)))*100)));
+  const timeLeft=l=>{const ms=new Date(l.ends_at).getTime()-Date.now(); if(ms<=0)return'Finalizado'; const h=Math.floor(ms/36e5); const d=Math.floor(h/24); if(d>0)return`${d} d ${h%24} h`; const m=Math.floor((ms%36e5)/6e4); return`${h} h ${m} min`;};
+  const providerName=l=>l.provider?.business_name||l.provider_name||'Proveedor verificado';
+  function statusText(l){if(l.status==='completed')return'Completado'; if(l.status==='archived')return'Archivado'; if(new Date(l.ends_at)<new Date())return'Finalizado'; if(timeLeft(l).startsWith('0 h'))return'Cierra pronto'; return'Activo';}
 
-// NAV
-document.addEventListener('DOMContentLoaded', () => {
-  initNav();
-  initScrollEffects();
-  initFAQ();
-  renderFeaturedLots();
-  animateStats();
-  setLastUpdate();
-});
+  function showToast(message,type=''){const t=$('#toast');if(!t)return;t.textContent=message;t.className=`toast show ${type}`;clearTimeout(t._timer);t._timer=setTimeout(()=>t.className='toast',3400)}
+  function toggleNav(){const b=$('#hamburger'),n=$('#navLinks');if(!b||!n)return;b.addEventListener('click',()=>n.classList.toggle('open'));document.addEventListener('click',e=>{if(!b.contains(e.target)&&!n.contains(e.target))n.classList.remove('open')})}
+  function initFAQ(){$$('.faq-q').forEach(b=>b.addEventListener('click',()=>b.closest('.faq-item')?.classList.toggle('open')))}
+  function renderModeBanner(){const host=$('#modeBanner');if(!host)return;host.innerHTML=`<div class="mode-banner"><div class="container"><span><strong>${PoolDB.modeLabel()}.</strong> ${PoolDB.isDemo()?'Los cambios se guardan en este navegador para que puedas probar toda la operación.':'Conectado al backend configurado.'}</span>${PoolDB.isDemo()?'<button type="button" id="resetDemo">Restablecer datos demo</button>':''}</div></div>`;$('#resetDemo')?.addEventListener('click',()=>{if(confirm('¿Restablecer todos los datos de demostración?')){PoolMarketDemoStore.reset();location.reload()}})}
+  function sessionNav(){const user=PoolDB.currentUser();$$('[data-session-link]').forEach(el=>{if(user){el.textContent=user.role==='buyer'?'Mi cuenta':'Panel';el.href=user.role==='buyer'?'mi-cuenta.html':'admin-panel.html'}else{el.textContent='Ingresar';el.href='login.html'}})}
+  function createLotCard(lot,onClick){const p=progress(lot),available=Math.max(0,lot.total_units-lot.reserved_units);const el=document.createElement('article');el.className='lot-card';el.innerHTML=`<div class="lot-media">${lot.image_url?`<img src="${escapeHtml(lot.image_url)}" alt="${escapeHtml(lot.name)}">`:`<span class="lot-initials">${initials(lot.name)}</span>`}<span class="lot-status">${statusText(lot)}</span></div><div class="lot-body"><span class="lot-category">${escapeHtml(lot.category||'General')}</span><h3>${escapeHtml(lot.name)}</h3><div class="lot-provider">${escapeHtml(providerName(lot))}</div><div class="progress" aria-label="${p}% completado"><span style="width:${p}%"></span></div><div class="progress-meta"><span>${p}% reservado</span><span>${available} disponibles</span></div><div class="lot-price-row"><div class="lot-price"><strong>${fmt(lot.unit_price)}</strong><span>por unidad</span></div><button class="btn btn-secondary" type="button">Ver lote</button></div></div>`;el.querySelector('button').addEventListener('click',()=>onClick?.(lot));el.querySelector('.lot-media').addEventListener('click',()=>onClick?.(lot));return el}
+  function escapeHtml(v){return String(v??'').replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]))}
 
-function initNav() {
-  const hamburger = document.getElementById('hamburger');
-  const navLinks = document.getElementById('navLinks');
-  if (hamburger && navLinks) {
-    hamburger.addEventListener('click', () => {
-      navLinks.classList.toggle('open');
-    });
-    document.addEventListener('click', (e) => {
-      if (!hamburger.contains(e.target) && !navLinks.contains(e.target)) {
-        navLinks.classList.remove('open');
-      }
-    });
-  }
-}
+  async function openLotModal(lot){const overlay=$('#modalOverlay'),content=$('#modalContent');if(!overlay||!content)return;let qty=1;const available=Math.max(0,lot.total_units-lot.reserved_units);const render=()=>{const p=progress(lot);content.innerHTML=`<h2>${escapeHtml(lot.name)}</h2><p class="muted">${escapeHtml(providerName(lot))} · ${escapeHtml(lot.pickup_address||'Retiro a coordinar')}</p><div class="detail-grid"><div class="detail-box"><strong>${p}%</strong><span>del lote reservado</span></div><div class="detail-box"><strong>${available}</strong><span>unidades disponibles</span></div><div class="detail-box"><strong>${timeLeft(lot)}</strong><span>tiempo restante</span></div></div><p>${escapeHtml(lot.description||'')}</p><div class="progress"><span style="width:${p}%"></span></div><div class="form-section"><div class="field"><label>Cantidad a reservar</label><div class="qty-control"><button id="qtyMinus" type="button">−</button><strong id="qtyValue">${qty}</strong><button id="qtyPlus" type="button">+</button></div></div><div class="detail-box" style="margin-top:14px"><span>Total estimado</span><strong id="qtyTotal">${fmt(qty*lot.unit_price)}</strong></div></div><div class="notice">La versión entregada gestiona la reserva y su estado. La retención o captura real del medio de pago requiere integrar un PSP (por ejemplo Mercado Pago, MODO o Stripe) y no se simula como si fuera un cobro real.</div><div class="form-actions"><button class="btn btn-secondary" id="modalCancel" type="button">Cerrar</button><button class="btn btn-primary" id="reserveBtn" type="button" ${available<1?'disabled':''}>Reservar ${qty} unidad${qty===1?'':'es'}</button></div>`;
+      const update=()=>{$('#qtyValue').textContent=qty;$('#qtyTotal').textContent=fmt(qty*lot.unit_price);$('#reserveBtn').textContent=`Reservar ${qty} unidad${qty===1?'':'es'}`};
+      $('#qtyMinus').addEventListener('click',()=>{if(qty>1){qty--;update()}});$('#qtyPlus').addEventListener('click',()=>{if(qty<available){qty++;update()}});$('#modalCancel').addEventListener('click',closeLotModal);$('#reserveBtn').addEventListener('click',async()=>{let user=PoolDB.currentUser();if(!user){location.href='login.html?next='+encodeURIComponent(location.pathname+location.search);return}if(user.role!=='buyer'){showToast('Para reservar necesitás una cuenta de comprador.','error');return}try{$('#reserveBtn').disabled=true;await PoolDB.reserve(lot.id,qty,user);showToast('Reserva registrada correctamente.','success');closeLotModal();if(typeof window.renderMarketplace==='function')await window.renderMarketplace()}catch(e){showToast(e.message,'error');$('#reserveBtn').disabled=false}})};render();overlay.classList.add('open');document.body.style.overflow='hidden'}
+  function closeLotModal(){const o=$('#modalOverlay');if(o)o.classList.remove('open');document.body.style.overflow=''}
 
-function initScrollEffects() {
-  const navbar = document.getElementById('navbar');
-  if (!navbar) return;
-  window.addEventListener('scroll', () => {
-    navbar.classList.toggle('scrolled', window.scrollY > 20);
-  });
-}
+  async function renderFeatured(){const host=$('#featuredLots');if(!host)return;try{const lots=(await PoolDB.listLots({status:'active'})).slice(0,3);host.innerHTML='';lots.forEach(l=>host.appendChild(createLotCard(l,openLotModal)));if(!lots.length)host.innerHTML='<div class="empty">No hay lotes activos en este momento.</div>'}catch(e){host.innerHTML=`<div class="empty">${escapeHtml(e.message)}</div>`}}
+  async function renderHomeStats(){const host=$('#homeStats');if(!host)return;try{const d=await PoolDB.dashboard();host.innerHTML=`<div class="hero-kpi"><strong>${d.activeLots}</strong><span>Lotes activos</span></div><div class="hero-kpi"><strong>${d.activeReservations}</strong><span>Reservas activas</span></div><div class="hero-kpi"><strong>${d.users||'—'}</strong><span>Usuarios activos</span></div>`}catch{}}
+  function bindModal(){const o=$('#modalOverlay');$('#modalClose')?.addEventListener('click',closeLotModal);o?.addEventListener('click',e=>{if(e.target===o)closeLotModal()});document.addEventListener('keydown',e=>{if(e.key==='Escape')closeLotModal()})}
+  function bindLogout(){$$('[data-logout]').forEach(b=>b.addEventListener('click',async e=>{e.preventDefault();await PoolDB.signOut();location.href='index.html'}))}
 
-function initFAQ() {
-  document.querySelectorAll('.faq-q').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const item = btn.closest('.faq-item');
-      const wasOpen = item.classList.contains('open');
-      document.querySelectorAll('.faq-item').forEach(i => i.classList.remove('open'));
-      if (!wasOpen) item.classList.add('open');
-    });
-  });
-}
-
-// ---- RENDER LOT CARD ----
-function renderLotCard(lot, onClick) {
-  const pct = calcProgress(lot);
-  const isUrgent = lot.hoursLeft < 8;
-  const isAlmostFull = pct >= 80;
-  const available = lot.totalUnits - lot.reservedUnits;
-
-  const card = document.createElement('div');
-  card.className = 'lot-card';
-  card.addEventListener('click', () => onClick && onClick(lot));
-
-  card.innerHTML = `
-    <div class="lot-card-img">
-      <span>${lot.emoji}</span>
-      <div class="lot-card-badge ${isUrgent ? 'badge-urgent' : 'badge-live'}">
-        ${isUrgent ? '🔥 Termina pronto' : '● EN VIVO'}
-      </div>
-      <div class="lot-card-time">⏱ ${formatTime(lot)}</div>
-    </div>
-    <div class="lot-card-body">
-      <div class="lot-cat">${lot.categoryLabel}</div>
-      <h3>${lot.name}</h3>
-      <p class="lot-provider">por ${lot.provider}</p>
-      <div class="lot-progress">
-        <div class="lot-progress-bar">
-          <div class="lot-progress-fill ${isAlmostFull ? 'almost' : ''}" style="width:${pct}%"></div>
-        </div>
-        <div class="lot-progress-labels">
-          <span><strong>${pct}%</strong> completado</span>
-          <span><strong>${available}</strong> disponibles</span>
-        </div>
-      </div>
-      <div class="lot-footer">
-        <div class="lot-price">
-          <strong>${formatPrice(lot.unitPrice)}</strong>
-          <span>por unidad</span>
-        </div>
-        <button class="lot-reserve-btn">Reservar →</button>
-      </div>
-    </div>
-  `;
-  return card;
-}
-
-// ---- FEATURED LOTS (homepage) ----
-function renderFeaturedLots() {
-  const container = document.getElementById('featuredLots');
-  if (!container) return;
-  const featured = LOTS_DATA.slice(0, 3);
-  featured.forEach(lot => {
-    container.appendChild(renderLotCard(lot, openModal));
-  });
-}
-
-// ---- COUNTER ANIMATION ----
-function animateStats() {
-  document.querySelectorAll('.stat-num[data-target]').forEach(el => {
-    const target = parseInt(el.dataset.target);
-    let current = 0;
-    const increment = target / 60;
-    const timer = setInterval(() => {
-      current = Math.min(current + increment, target);
-      el.textContent = Math.floor(current).toLocaleString('es-AR');
-      if (current >= target) clearInterval(timer);
-    }, 16);
-  });
-}
-
-// ---- MODAL ----
-function openModal(lot) {
-  const overlay = document.getElementById('modalOverlay');
-  const content = document.getElementById('modalContent');
-  if (!overlay || !content) return;
-
-  const pct = calcProgress(lot);
-  const available = lot.totalUnits - lot.reservedUnits;
-  let selectedQty = 1;
-
-  const render = () => {
-    content.innerHTML = `
-      <div class="modal-img"><span style="font-size:5rem">${lot.emoji}</span></div>
-      <div style="padding:24px">
-        <div class="modal-category">${lot.categoryLabel}</div>
-        <div class="modal-header">
-          <div>
-            <h2 class="modal-title">${lot.name}</h2>
-            <p class="modal-provider">por ${lot.provider} · ${lot.address}</p>
-          </div>
-        </div>
-        <div class="modal-progress-section">
-          <div class="modal-progress-nums">
-            <span>Completado: <strong>${pct}%</strong></span>
-            <span>⏱ ${formatTime(lot)}</span>
-          </div>
-          <div class="modal-progress-bar">
-            <div class="modal-progress-fill" style="width:${pct}%"></div>
-          </div>
-          <div class="modal-slots-info">
-            <div class="slot-info-item reserved">
-              <strong>${lot.reservedUnits}</strong><span>reservadas</span>
-            </div>
-            <div class="slot-info-item available">
-              <strong>${available}</strong><span>disponibles</span>
-            </div>
-            <div class="slot-info-item">
-              <strong>${lot.totalUnits}</strong><span>total del lote</span>
-            </div>
-          </div>
-        </div>
-        <p class="modal-desc">${lot.description}</p>
-        <div class="qty-selector">
-          <label>¿Cuántas unidades querés reservar? (máx. ${available})</label>
-          <div class="qty-row">
-            <button class="qty-btn" id="qtyMinus">−</button>
-            <span class="qty-display" id="qtyDisplay">${selectedQty}</span>
-            <button class="qty-btn" id="qtyPlus">+</button>
-            <span class="qty-max">de ${available} disponibles</span>
-          </div>
-        </div>
-        <div class="modal-pricing">
-          <div class="pricing-row"><span>Precio por unidad:</span><span>${formatPrice(lot.unitPrice)}</span></div>
-          <div class="pricing-row"><span>Cantidad seleccionada:</span><span id="pricingQty">${selectedQty} u.</span></div>
-          <div class="pricing-row total"><span>Total a retener:</span><strong id="pricingTotal">${formatPrice(lot.unitPrice * selectedQty)}</strong></div>
-        </div>
-        <div class="how-note" style="margin-bottom:16px">
-          ⚡ Tu saldo queda <strong>retenido</strong>, no debitado. Solo se cobra si el lote llega al 100%.
-        </div>
-        <button class="modal-reserve-btn" id="reserveBtn">🔒 Reservar ${selectedQty} unidad${selectedQty > 1 ? 'es' : ''} — ${formatPrice(lot.unitPrice * selectedQty)}</button>
-      </div>
-    `;
-
-    document.getElementById('qtyMinus').addEventListener('click', () => {
-      if (selectedQty > 1) { selectedQty--; updateQty(); }
-    });
-    document.getElementById('qtyPlus').addEventListener('click', () => {
-      if (selectedQty < available) { selectedQty++; updateQty(); }
-    });
-    document.getElementById('reserveBtn').addEventListener('click', () => {
-      handleReserve(lot, selectedQty);
-    });
-  };
-
-  const updateQty = () => {
-    document.getElementById('qtyDisplay').textContent = selectedQty;
-    document.getElementById('pricingQty').textContent = selectedQty + ' u.';
-    const total = lot.unitPrice * selectedQty;
-    document.getElementById('pricingTotal').textContent = formatPrice(total);
-    document.getElementById('reserveBtn').textContent = `🔒 Reservar ${selectedQty} unidad${selectedQty > 1 ? 'es' : ''} — ${formatPrice(total)}`;
-  };
-
-  render();
-  overlay.classList.add('open');
-  document.body.style.overflow = 'hidden';
-}
-
-function handleReserve(lot, qty) {
-  const overlay = document.getElementById('modalOverlay');
-  overlay.classList.remove('open');
-  document.body.style.overflow = '';
-
-  // Simulate reservation
-  lot.reservedUnits = Math.min(lot.reservedUnits + qty, lot.totalUnits);
-
-  const total = lot.unitPrice * qty;
-  const pct = calcProgress(lot);
-
-  if (pct >= 100) {
-    showToast('🎉 ¡Lote completo! Reserva confirmada. Se procederá al cobro.', 'success');
-  } else {
-    showToast(`✅ Reserva exitosa: ${qty} unidad${qty > 1 ? 'es' : ''} por ${formatPrice(total)}`, 'success');
-  }
-
-  // Refresh cards if marketplace
-  if (typeof renderMarketplace === 'function') renderMarketplace();
-}
-
-document.addEventListener('DOMContentLoaded', () => {
-  const overlay = document.getElementById('modalOverlay');
-  const closeBtn = document.getElementById('modalClose');
-  if (overlay) {
-    overlay.addEventListener('click', (e) => {
-      if (e.target === overlay) {
-        overlay.classList.remove('open');
-        document.body.style.overflow = '';
-      }
-    });
-  }
-  if (closeBtn) {
-    closeBtn.addEventListener('click', () => {
-      overlay.classList.remove('open');
-      document.body.style.overflow = '';
-    });
-  }
-});
-
-// ---- TOAST ----
-function showToast(msg, type = '') {
-  const toast = document.getElementById('toast');
-  if (!toast) return;
-  toast.textContent = msg;
-  toast.className = 'toast show ' + type;
-  clearTimeout(toast._timer);
-  toast._timer = setTimeout(() => {
-    toast.className = 'toast';
-  }, 3500);
-}
-
-// ---- LAST UPDATE ----
-function setLastUpdate() {
-  const el = document.getElementById('lastUpdate');
-  if (!el) return;
-  const now = new Date();
-  el.textContent = now.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' });
-}
-
-// ---- LIVE COUNTDOWN ----
-function startCountdowns() {
-  setInterval(() => {
-    LOTS_DATA.forEach(lot => {
-      if (lot.timeLeft.s > 0) lot.timeLeft.s--;
-      else if (lot.timeLeft.m > 0) { lot.timeLeft.m--; lot.timeLeft.s = 59; }
-      else if (lot.timeLeft.h > 0) { lot.timeLeft.h--; lot.timeLeft.m = 59; lot.timeLeft.s = 59; }
-    });
-  }, 1000);
-}
-startCountdowns();
+  document.addEventListener('DOMContentLoaded',()=>{toggleNav();initFAQ();renderModeBanner();sessionNav();renderFeatured();renderHomeStats();bindModal();bindLogout()});
+  Object.assign(window,{PM:{fmt,fmtDate,initials,progress,timeLeft,providerName,statusText,escapeHtml,createLotCard,openLotModal,showToast}})
+})();
